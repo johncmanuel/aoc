@@ -2,38 +2,33 @@ package main
 
 import (
 	"fmt"
+	"log"
 	"os"
 	"strings"
 )
 
-var f = "./input.txt"
-
 func main() {
-	f := "./input.txt"
-	lines, err := readFileToArray(f)
+	data, err := os.ReadFile("input.txt")
 	if err != nil {
-		fmt.Println(err)
-		return
-	}
-	soln1(lines)
-	soln2(lines)
-}
-
-func soln1(lines []string) {
-	// get the soln my man
-}
-
-func soln2(lines []string) {
-	// get the soln my man
-}
-
-func readFileToArray(filename string) ([]string, error) {
-	content, err := os.ReadFile(filename)
-	if err != nil {
-		return nil, fmt.Errorf("error reading file: %v", err)
+		log.Fatal(err)
 	}
 
-	lines := strings.Fields(string(content))
+	input := strings.ReplaceAll(string(data), "\r\n", "\n")
+	var lines []string
+	if input != "" {
+		lines = strings.Split(strings.TrimSuffix(input, "\n"), "\n")
+	}
 
-	return lines, nil
+	fmt.Println("Part 1:", soln1(lines))
+	fmt.Println("Part 2:", soln2(lines))
+}
+
+func soln1(lines []string) int {
+	// TODO: Solve part 1.
+	return 0
+}
+
+func soln2(lines []string) int {
+	// TODO: Solve part 2.
+	return 0
 }

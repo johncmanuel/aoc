@@ -1,12 +1,13 @@
 import argparse
+import subprocess
 from importlib.util import spec_from_file_location, module_from_spec
 from pathlib import Path
 from lib.aoc import fetch_and_save_input, get_day_path, get_current_aoc_time
 
-TEMPLATE_PATH = Path("lib/template.py")
+EXTENSIONS = {"python": "py", "go": "go"}
 
 
-def make_cmd(year: int, day: int) -> None:
+def make_cmd(year: int, day: int, lang: str = "python") -> None:
     """Sets up the folder, downloads input, and copies the solution template."""
     try:
         fetch_and_save_input(year, day)
@@ -15,29 +16,39 @@ def make_cmd(year: int, day: int) -> None:
         get_day_path(year, day).mkdir(parents=True, exist_ok=True)
 
     folder = get_day_path(year, day)
-    soln_file = folder / "soln.py"
+    example = folder / "example.txt"
+    if not example.exists():
+        example.touch()
+        print(f"Created {example}.")
+
+    soln_file = folder / f"soln.{EXTENSIONS[lang]}"
 
     if soln_file.exists():
         print(f"Solution file already exists at {soln_file}. Skipping template copy.")
         return
 
-    if TEMPLATE_PATH.exists():
-        soln_file.write_text(TEMPLATE_PATH.read_text())
+    template = Path("lib") / f"template.{EXTENSIONS[lang]}"
+    if template.exists():
+        soln_file.write_text(template.read_text())
         print(f"Created {soln_file} from template.")
     else:
         soln_file.touch()
         print(f"Created empty file at {soln_file} (Template not found).")
 
 
-def run_cmd(year: int, day: int) -> None:
-    """Dynamically imports and executes the solution file."""
+def run_cmd(year: int, day: int, lang: str = "python") -> None:
+    """Run the selected solution for the day."""
     folder = get_day_path(year, day)
-    soln_file = folder / "soln.py"
+    soln_file = folder / f"soln.{EXTENSIONS[lang]}"
 
     if not soln_file.exists():
         raise FileNotFoundError(f"No solution file found at: {soln_file}")
 
-    print(f"Running solution for {year} Day {day}...")
+    print(f"Running solution for {year} Day {day}...", flush=True)
+
+    if lang == "go":
+        subprocess.run(["go", "run", "."], cwd=folder, check=True)
+        return
 
     spec = spec_from_file_location(str(day), soln_file)
 
@@ -55,7 +66,7 @@ def main():
     parser = argparse.ArgumentParser(description="AoC CLI tools")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
-    def add_date_args(p):
+    def add_common_args(p):
         p.add_argument(
             "-y",
             "--year",
@@ -67,23 +78,31 @@ def main():
             "-d", "--day", type=int, default=now.day, help=f"Day (default: {now.day})"
         )
 
+        p.add_argument(
+            "-l",
+            "--lang",
+            choices=EXTENSIONS,
+            default="python",
+            help="Solution language (default: python)",
+        )
+
     make_parser = subparsers.add_parser(
         "make", help="Setup environment for specific day"
     )
-    add_date_args(make_parser)
+    add_common_args(make_parser)
 
     run_parser = subparsers.add_parser("run", help="Run solution for specific day")
-    add_date_args(run_parser)
+    add_common_args(run_parser)
 
     args = parser.parse_args()
 
     try:
         if args.command == "make":
-            make_cmd(args.year, args.day)
+            make_cmd(args.year, args.day, args.lang)
         elif args.command == "run":
-            run_cmd(args.year, args.day)
+            run_cmd(args.year, args.day, args.lang)
     except Exception as e:
-        print(f"Error: {e}")
+        raise SystemExit(f"Error: {e}") from e
 
 
 if __name__ == "__main__":
