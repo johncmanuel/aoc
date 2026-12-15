@@ -14,13 +14,6 @@ BASE_SOLN_DIR = Path("solns")
 EASTERN_TZ = pytz.timezone("America/New_York")
 
 
-def _get_session() -> str:
-    """Retrieves the AoC session token."""
-    if not (session := os.getenv("session")):
-        raise EnvironmentError("Environment variable 'session' is missing.")
-    return session
-
-
 def _format_date(year: Union[int, str], day: Union[int, str]) -> tuple[str, str]:
     """Validates and formats year and day (e.g., 1 -> '01')."""
     day_int = int(day)
@@ -41,21 +34,20 @@ def get_day_path(year: Union[int, str], day: Union[int, str]) -> Path:
 
 
 def fetch_and_save_input(year: Union[int, str], day: Union[int, str]) -> Path:
-    """
-    Creates the directory structure, fetches input from AoC,
-    saves it to input.txt, and returns the file path.
-
-    """
-    # y_str, d_str = _format_date(year, day)
+    """Download missing or empty input, leaving a placeholder without a session."""
     folder = get_day_path(year, day)
     folder.mkdir(parents=True, exist_ok=True)
 
     file_path = folder / "input.txt"
 
-    # Only fetch if we don't already have it
-    if not file_path.exists():
+    if not file_path.exists() or file_path.stat().st_size == 0:
+        if not (session := os.getenv("session")):
+            file_path.touch()
+            print(f"Warning: Missing session token. Leaving {file_path} empty.")
+            return file_path
+
         url = f"{BASE_URL}/{year}/day/{int(day)}/input"
-        resp = requests.get(url, cookies={"session": _get_session()})
+        resp = requests.get(url, cookies={"session": session})
         resp.raise_for_status()
 
         file_path.write_text(resp.text)
