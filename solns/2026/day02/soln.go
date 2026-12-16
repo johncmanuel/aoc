@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"log"
+	"maps"
 	"os"
 	"strings"
 )
@@ -30,17 +31,14 @@ func main() {
 // robot travels with modulo until wp == curr
 var pattern = "roygbv"
 
-func soln1(lines []string) int {
-	fmt.Println(lines, pattern)
-	line := lines[0] // only 1 line to be expected
+func computeTotalDist(program string) int {
 	patternRunes := []rune(pattern)
 	total, curr, n := 0, patternRunes[0], len(pattern)
 	// ill come up with a math way later (prob is possible idk)
-	for _, wp := range line {
+	for _, wp := range program {
 		dst := 0
 		// travel at most n times to get next wp, then calc dist. if we found the wp early, stop
 		start := strings.IndexRune(pattern, curr)
-		fmt.Println("curr", string(curr), "wp", string(wp), "start", start)
 		if curr == wp {
 			dst = n
 			curr = wp
@@ -48,23 +46,76 @@ func soln1(lines []string) int {
 			idx := start
 			for i := range n {
 				if patternRunes[idx] == wp {
-					fmt.Println("patternRunes[idx]", string(patternRunes[idx]), "idx", idx)
-					fmt.Println("break after", i, "times")
 					break
 				}
 				idx = (i + start + 1) % n
-				fmt.Println("idx", idx, "char", string(patternRunes[idx]))
 				dst += 1
 			}
 			curr = patternRunes[idx]
 		}
 		total += dst
-		fmt.Println("curr", string(curr), "dst travelled", dst)
 	}
 	return total
 }
 
+func soln1(lines []string) int {
+	line := lines[0] // only 1 line to be expected
+	return computeTotalDist(line)
+}
+
+type Waypoint struct {
+	Character rune
+	Distance  int
+}
+
 func soln2(lines []string) int {
-	// TODO: Solve part 2.
-	return 0
+	line, patternRunes, n, total := lines[0], []rune(pattern), len(pattern), 0
+	// build counter of program, iterate len(program),
+	// get position of curr in pattern, calculate dist between each character (remember, using pattern),
+	// then decrement counter each time
+	counter := make(map[rune]int)
+	for _, ch := range line {
+		counter[ch]++
+	}
+	curr := patternRunes[0]
+	for range len(line) {
+		// robot pattern: roygbv
+		// only add wps that exist in program or counter
+		matched := make(map[rune]struct{})
+		for _, r := range patternRunes {
+			if _, ok := counter[r]; ok {
+				matched[r] = struct{}{}
+			}
+		}
+		// then get dist for each one
+		currCharMaxDist := Waypoint{Character: 0, Distance: 0}
+		start := strings.IndexRune(pattern, curr)
+		for m := range matched {
+			idx := start
+			dst := 0
+			if m == curr {
+				dst = n
+			} else {
+				for i := range n {
+					if patternRunes[idx] == m {
+						break
+					}
+					idx = (i + start + 1) % n
+					dst += 1
+				}
+			}
+			if dst >= currCharMaxDist.Distance {
+				currCharMaxDist.Character = m
+				currCharMaxDist.Distance = dst
+			}
+		}
+		counter[currCharMaxDist.Character]--
+		total += currCharMaxDist.Distance
+		curr = currCharMaxDist.Character
+		// delete counter[c] if there aren't any more
+		maps.DeleteFunc(counter, func(k rune, v int) bool {
+			return v == 0
+		})
+	}
+	return total
 }
